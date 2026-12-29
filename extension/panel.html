@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Ballena</title>
+<link rel="stylesheet" href="panel.css">
+<script type="module" src="panel.js"></script>
+</head>
+<body>
+<header>
+  <img src="icons/48.png" alt="" width="26" height="26">
+  <strong>Ballena</strong>
+  <span id="cost" title="Estimated cost of this conversation"></span>
+  <button id="new" title="Start a new conversation">New</button>
+  <button id="gear" title="Settings">Settings</button>
+</header>
+
+<main id="setup" hidden>
+  <img src="icons/128.png" alt="" width="96" height="96">
+  <h1 id="setup-title">Welcome to Ballena</h1>
+  <p>Tell it what you want to do, and it does it in your browser. It uses your own DeepSeek account.</p>
+  <ol>
+    <li>Create an API key on <a href="https://platform.deepseek.com/api_keys" target="_blank">platform.deepseek.com</a>. A key just for this, on an account with little balance, is the safest.</li>
+    <li>Paste it here:</li>
+  </ol>
+  <form id="key-form">
+    <input id="key" type="password" placeholder="sk-…" autocomplete="off" spellcheck="false" aria-label="DeepSeek API key">
+    <button class="main">Continue</button>
+  </form>
+  <p id="key-status" role="status"></p>
+  <ul class="notes">
+    <li>The text of the pages it reads, and pictures of them when it needs to see something, are sent to DeepSeek, including private content. It asks you before using each site.</li>
+    <li>It asks before buying, sending, publishing or deleting, but it can make mistakes. Watch what it does, and do not use it with your bank.</li>
+    <li>The key is saved in this Chrome profile without encryption.</li>
+  </ul>
+</main>
+
+<main id="settings" hidden>
+  <h1>Settings</h1>
+  <label>Model <select id="model"></select></label>
+  <h2>Sites that are always allowed</h2>
+  <ul id="sites"></ul>
+  <h2>API key</h2>
+  <p id="key-end"></p>
+  <button id="change-key">Change key</button>
+  <button id="delete-key">Delete key</button>
+  <p><button id="close-settings" class="main">Done</button></p>
+</main>
+
+<main id="chat" hidden>
+  <div id="log" role="log"></div>
+  <form id="composer">
+    <textarea id="task" rows="3" placeholder="What do you want to do?" aria-label="What do you want to do?"></textarea>
+    <div class="row">
+      <span id="hint">Enter to send</span>
+      <button id="stop" type="button" hidden>Stop</button>
+      <button id="send" class="main">Send</button>
+    </div>
+  </form>
+</main>
+</body>
+</html>

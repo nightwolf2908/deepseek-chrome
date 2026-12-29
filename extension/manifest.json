@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Ballena: browser agent for DeepSeek",
+  "short_name": "Ballena",
+  "description": "Tell it what you want to do, and it does it in your browser with your own DeepSeek API key. Unofficial.",
+  "version": "0.1.0",
+  "minimum_chrome_version": "125",
+  "permissions": ["debugger", "sidePanel", "storage", "tabs"],
+  "host_permissions": ["https://api.deepseek.com/*"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "Open Ballena" },
+  "side_panel": { "default_path": "panel.html" },
+  "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" }
+}

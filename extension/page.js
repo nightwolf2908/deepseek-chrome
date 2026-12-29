@@ -317,7 +317,7 @@
     if (el.disabled) return { error: "That element is disabled." };
     const kind = kindOf(el, getComputedStyle(el), null) || "element";
     if (kind === "file field") return { error: "Files cannot be chosen from here. Ask the user to choose the file." };
-    return { name: nameOf(el) || kind, kind, ...risk(el), secret: secret(el) };
+    return { name: nameOf(el) || kind, kind, ...risk(el), secret: secret(el), field: isField(el), on: !!el.checked || el.getAttribute("aria-checked") === "true" };
   }
 
   const parentOf = (n) => n.assignedSlot || n.parentNode || n.host;

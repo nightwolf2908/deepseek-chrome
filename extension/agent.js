@@ -15,7 +15,7 @@ How to work:
 - Answer in the language the user writes in, in plain text without Markdown.
 - Before each action, say in a few words what you are going to do.
 - Take the shortest path. If you know the address of a page, open it. To search the web, open a search engine address with the query.
-- In a test or form, answer everything on the page and press Next in the same reply, without reading in between.
+- In a test or form, answer everything on the page with one fill_form and press Next in the same reply, without reading in between.
 - If something fails twice, try another way. If you cannot do it, say so.
 - Close cookie notices with the most private option when they are in the way.
 - When you finish, answer without using tools: what you did, the result, and anything left to do. Never say that you did something you have not seen confirmed on the page.
@@ -39,6 +39,9 @@ export const TOOLS = [
   tool("open_url", "Open an address.", { url: { type: "string" } }),
   tool("click", "Click an element.", { element, important }, ["element"]),
   tool("type", "Replace the text of a field.", { element, text: { type: "string" }, enter: { type: "boolean", description: "Press Enter afterwards" }, important }, ["element", "text"]),
+  tool("fill_form", "Fill in several fields of the latest page in one step: text, dates, dropdowns, checkboxes and radio buttons. Not for buttons, nor for accepting terms: use click for those.", {
+    fields: { type: "array", items: { type: "object", properties: { element, value: { type: "string", description: "The text, the option of the dropdown, or on / off for checkboxes and radio buttons" } }, required: ["element", "value"] } },
+  }),
   tool("select", "Choose an option of a dropdown.", { element, option: { type: "string" } }),
   tool("press_key", "Press a key in the focused element.", { key: { type: "string", enum: keyNames }, important }, ["key"]),
   tool("scroll", "Scroll the page, or the area that contains an element.", { direction: { type: "string", enum: ["down", "up", "top", "bottom"] }, element }, ["direction"]),
@@ -151,7 +154,7 @@ export class Agent {
         }
         failed = true;
         result.content = "Error: " + err.message;
-        line?.fail(err.message.split(/\. (?=[A-Z])/)[0]);
+        line?.fail(err.brief || err.message.split(/\. (?=[A-Z])/)[0]);
         reads = !/did not allow|cannot be read/.test(err.message);
       }
       if (reads && (failed || i === calls.length - 1)) {
@@ -173,6 +176,7 @@ export class Agent {
       case "open_url": return b.open(String(a.url || ""));
       case "click": return b.click(a.element, a.important);
       case "type": return b.type(a.element, String(a.text ?? ""), a.enter, a.important);
+      case "fill_form": return b.fill(a.fields);
       case "select": return b.select(a.element, String(a.option ?? ""));
       case "press_key": return b.key(a.key, a.important);
       case "scroll": return b.scroll(a.direction in { up: 1, top: 1, bottom: 1 } ? a.direction : "down", a.element);

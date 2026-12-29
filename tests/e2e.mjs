@@ -9,7 +9,7 @@ import https from "node:https";
 import os from "node:os";
 import path from "node:path";
 
-const PARTS = ["tienda", "acciones", "quiz", "imagenes", "control"], part = process.env.PART;
+const PARTS = ["tienda", "acciones", "quiz", "imagenes", "formulario", "control"], part = process.env.PART;
 if (!part) {
   const codes = await Promise.all(PARTS.map((name) => new Promise((resolve) => {
     let out = "";
@@ -45,6 +45,12 @@ const site = http.createServer((req, res) => {
       <label><input type="radio" name="r" value="1"> Send the form</label><label><input type="radio" name="r" value="2"> Otra</label>
       <input type="submit" value="${button}"></form>`);
   }
+  if (req.url === "/forma") return res.end(`<title>Forma</title><form method="post" action="/comprar">
+    <label>Nombre <input name="n" value="viejo"></label><label>Nota <textarea></textarea></label><label>Fecha <input type="date"></label>
+    <label>País <select><option>México<option>Perú</select></label><label><input type="radio" name="r"> Rojo</label><label><input type="radio" name="r"> Azul</label>
+    <label><input type="checkbox" checked> Boletín</label><label><input type="checkbox" checked> Avisos</label>
+    <div role="radio" aria-checked="false" tabindex="0" onclick="setTimeout(() => this.setAttribute('aria-checked', 'true'), 150)">Opción moderna</div>
+    <label>Tarjeta <input autocomplete="cc-number"></label><button type="button" onclick="document.title='Avanzó'">Next</button><button>Enviar</button></form>`);
   if (req.url === "/azul.svg") { res.setHeader("Content-Type", "image/svg+xml"); return res.end(`<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><rect width="200" height="100" fill="#00f"/></svg>`); }
   if (req.url === "/verde") return res.end(`<body style="background:#0f0">`);
   // Rojo y verde es lo que no puede salir en una captura.
@@ -82,12 +88,14 @@ const api = https.createServer({ key: readFileSync(dir + "/k"), cert: readFileSy
   const step = plan.shift() || "Fin.";
   if (step === "colgar") return; // el usuario detendrá la tarea
   const calls = typeof step === "string" ? [] : [step].flat().map((s, i) => {
-    const { tool, on, ...args } = s;
-    if (on) {
+    const locate = ({ on, ...rest }) => {
+      if (!on) return rest;
       const found = last.match(new RegExp(`\\[(\\d+)\\] ${on}`));
       if (!found) strange.push(`no se ve ${on}`);
-      args.element = Number(found?.[1] || 0);
-    }
+      return { ...rest, element: Number(found?.[1] || 0) };
+    };
+    const { tool, ...args } = locate(s);
+    if (args.fields) args.fields = args.fields.map(locate);
     return { id: `c${asked.length}-${i}`, type: "function", function: { name: tool, arguments: JSON.stringify(args) } };
   });
   send(200, {
@@ -189,7 +197,7 @@ try {
   if (shots) writeFileSync(path.join(shots, "pagina.txt"), read);
   check(!/OCULTO|SECRETO/.test(JSON.stringify(asked)), "no manda texto oculto ni datos privados");
   check(read.includes('(1) button "Falso"') && read.match(/<\/page>/g).length === 1, "la página no puede hacerse pasar por otra cosa");
-  check(asked[0].tools.length === 13 && asked[0].model === "deepseek-flash", "petición");
+  check(asked[0].tools.length === 14 && asked[0].model === "deepseek-flash", "petición");
 
   // Comprar: pregunta siempre.
   await run("compra", [{ tool: "click", on: "button \"Comprar ahora" }, "No lo compré."]);
@@ -371,6 +379,30 @@ try {
   await says("Sigue bien.");
   await idle();
   check(!asked.at(-1).messages.some(imageOf), "olvida la imagen rechazada");
+  }
+
+  if (part === "formulario") {
+  const fill = (...fields) => ({ tool: "fill_form", fields: fields.map(([on, value]) => ({ on, value })) });
+  await run("rellena", [{ tool: "open_url", url: "http://tienda.test/forma" },
+    fill(["text field \"Nombre", "Ana"], ["text field \"Nota", "hola\nadiós"], ["date field \"Fecha", "2026-12-31"], ["dropdown \"País", "Perú"],
+      ["radio button \"Azul", "on"], ["checkbox \"Boletín", "off"], ["checkbox \"Avisos", "on"], ["radio button \"Opción moderna", "on"]), "Relleno."]);
+  await says("Allow Ballena to use tienda.test?");
+  await press("In this conversation");
+  await says("Relleno.");
+  await idle();
+  const full = lastPage();
+  check(['"Nombre" = "Ana"', '"Nota" = "hola adiós"', '"Fecha" = "2026-12-31"', '"País" = "Perú"', '"Rojo" (off)', '"Azul" (on)', '"Boletín" (off)', '"Avisos" (on)', '"Opción moderna" (on)'].every((t) => full.includes(t)), "rellena todo de una vez", full);
+  check((await panelText()).includes("“Nombre”: Ana"), "el panel muestra lo que puso");
+  await shot("9-formulario");
+
+  // Con un campo que no puede tocar rellena el resto, pero no avanza ni envía.
+  await run("a medias", [[fill(["text field \"Tarjeta", "4111"], ["button \"Enviar", "on"], ["text field \"Nombre", "Eva"]), { tool: "click", on: "button \"Next" }], "A medias."]);
+  await says("A medias.");
+  await idle();
+  const half = textOf(asked.at(-1).messages.at(-2)), next = lastPage();
+  check(half.includes('"Nombre" = "Eva"') && half.includes('"Tarjeta" (empty, private)'), "un fallo no frena a los demás campos", half);
+  check(half.includes("Never fill it") && half.includes("not a simple field"), "explica lo que faltó", half);
+  check(half.includes("Title: Forma") && next.includes("Not done") && !orders.length, "no avanza ni envía si falta algo", half);
   }
 
   if (part === "control") {

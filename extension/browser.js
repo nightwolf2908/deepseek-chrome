@@ -278,6 +278,47 @@ export class Browser {
     return `Typed in “${field.name}”` + (enter ? " and pressed Enter" : "");
   }
 
+  // fill rellena varios campos con las mismas acciones y protecciones de uno.
+  // Si alguno falla sigue con los demás, pero al final lo cuenta como fallo:
+  // así no se pasa de página con respuestas sin poner.
+  async fill(fields) {
+    if (!Array.isArray(fields) || !fields.length) throw new Error("There are no fields to fill in.");
+    const done = [], missing = [];
+    for (const { element, value } of fields) {
+      let name = `[${element}]`;
+      try {
+        await this.allowed();
+        const field = await this.use("info", element);
+        name = `“${field.name}”`;
+        await this.set(element, field, String(value ?? ""));
+        done.push(`${name}: ${String(value ?? "").slice(0, 80)}`);
+      } catch (err) {
+        if (err instanceof Stopped || /^The user (said no|did not allow)/.test(err.message)) throw err;
+        missing.push({ name, reason: err.message });
+      }
+    }
+    const filled = done.length ? `Filled in ${done.join(" · ")}` : "Nothing was filled in";
+    if (!missing.length) return filled;
+    throw Object.assign(new Error(`${filled}\nNot filled in: ${missing.map((m) => `${m.name}: ${m.reason}`).join("\n")}`), { brief: `${filled}. Not filled in: ${missing.map((m) => m.name).join(", ")}` });
+  }
+
+  async set(id, field, value) {
+    if (field.kind === "dropdown") return this.select(id, value);
+    if (/^(checkbox|radio button|switch)$/.test(field.kind)) {
+      const wanted = /^(on|true|yes|checked)$/i.test(value);
+      if (!wanted && !/^(off|false|no|unchecked)$/i.test(value)) throw new Error("Use on or off for this element.");
+      if (field.on === wanted) return;
+      await this.click(id);
+      for (let i = 0; i < 5; i++) {
+        if ((await this.use("info", id)).on === wanted) return;
+        await this.sleep(100);
+      }
+      throw new Error("It was clicked, but it did not change.");
+    }
+    if (!field.field || field.kind === "button") throw new Error(`This is a ${field.kind}, not a simple field. Use click or type.`);
+    await this.type(id, value);
+  }
+
   async stroke(name) {
     this.acted = Date.now();
     const { key = name, code, keyCode, text } = KEYS[name];

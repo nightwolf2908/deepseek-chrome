@@ -70,6 +70,7 @@ async function allowSite(host, url) {
 
 const STEP_TEXT = {
   read_page: () => "Read the page", open_url: (a) => `Open ${String(a.url).slice(0, 120)}`, click: () => "Click", type: (a) => `Type “${String(a.text).slice(0, 120)}”`,
+  fill_form: (a) => `Fill in ${a.fields?.length === 1 ? "1 field" : `${a.fields?.length || 0} fields`}`,
   select: (a) => `Choose “${a.option}”`, press_key: (a) => `Press ${a.key}`, scroll: (a) => `Scroll ${a.direction}`, hover: () => "Point at an element",
   look: (a) => (a.element ? "Look at a picture" : "Look at the page") + (MODELS[settings.model].images ? "" : " (with Flash, because V4 Pro cannot see pictures)"),
   go_back: () => "Go back", switch_tab: (a) => `Switch to tab ${a.tab}`, wait: (a) => `Wait ${a.seconds} s`, ask_user: () => "Question for you",
@@ -87,7 +88,7 @@ const ui = {
     return {
       done(text) {
         el.classList.add("ok");
-        if (name === "click" || name === "hover") el.textContent = text;
+        if (["click", "hover", "fill_form"].includes(name)) el.textContent = text;
       },
       fail(text) {
         el.classList.add("no");
